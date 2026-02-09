@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MYCELIUM — Карта экосистемы</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@300;400&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0a0a0f;
+  --text: #e8e4dd;
+  --dim: #6b6560;
+  --accent-gold: #c9a84c;
+  --accent-teal: #4ca8a0;
+  --accent-rose: #a84c6b;
+  --accent-blue: #4c6ba8;
+  --accent-violet: #7c4ca8;
+  --accent-green: #5ca84c;
+  --accent-orange: #c97a3c;
+  --accent-red: #c94c4c;
+  --glow: rgba(201, 168, 76, 0.08);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Cormorant Garamond', serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.noise {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+header {
+  text-align: center;
+  padding: 60px 20px 20px;
+  position: relative;
+  z-index: 2;
+}
+
+header h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  opacity: 0;
+  animation: fadeDown 1.2s ease-out 0.3s forwards;
+}
+
+header .subtitle {
+  font-size: clamp(0.85rem, 2vw, 1.1rem);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 300;
+  color: var(--dim);
+  margin-top: 12px;
+  letter-spacing: 0.15em;
+  opacity: 0;
+  animation: fadeDown 1.2s ease-out 0.6s forwards;
+}
+
+.stats-bar {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin-top: 30px;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeDown 1.2s ease-out 0.9s forwards;
+}
+
+.stat {
+  text-align: center;
+}
+
+.stat-num {
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+.domain-section {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 20px 80px;
+}
+
+.domain-group {
+  margin-bottom: 50px;
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.domain-group.visible {
+  animation: fadeUp 0.8s ease-out forwards;
+}
+
+.domain-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 20px;
+  padding-left: 10px;
+  border-left: 2px solid var(--dim);
+}
+
+.bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: flex-start;
+}
+
+.bubble {
+  position: relative;
+  border-radius: 24px;
+  padding: 24px 28px;
+  cursor: default;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  flex: 0 0 auto;
+  width: calc(33.333% - 12px);
+  min-width: 280px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  border-radius: 24px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+.bubble:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: rgba(255,255,255,0.12);
+  box-shadow: 0 20px 60px -20px var(--bubble-glow, rgba(201, 168, 76, 0.15));
+}
+
+.bubble:hover::before {
+  opacity: 1;
+}
+
+.bubble-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.bubble-icon {
+  font-size: 1.8rem;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+  flex-shrink: 0;
+  transition: transform 0.4s ease, background 0.4s ease;
+}
+
+.bubble:hover .bubble-icon {
+  transform: scale(1.1) rotate(-3deg);
+  background: rgba(255,255,255,0.08);
+}
+
+.bubble-name {
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+}
+
+.bubble-role {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  margin-top: 2px;
+}
+
+.bubble-desc {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(232, 228, 221, 0.6);
+  font-weight: 300;
+  font-style: italic;
+}
+
+.bubble-version {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  opacity: 0.5;
+}
+
+/* Color accents per domain */
+.domain-finance .bubble { --bubble-glow: rgba(201, 168, 76, 0.2); }
+.domain-finance .bubble-name { color: var(--accent-gold); }
+.domain-finance .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(201, 168, 76, 0.06), transparent 70%); }
+
+.domain-content .bubble { --bubble-glow: rgba(168, 76, 107, 0.2); }
+.domain-content .bubble-name { color: var(--accent-rose); }
+.domain-content .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(168, 76, 107, 0.06), transparent 70%); }
+
+.domain-product .bubble { --bubble-glow: rgba(76, 168, 160, 0.2); }
+.domain-product .bubble-name { color: var(--accent-teal); }
+.domain-product .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(76, 168, 160, 0.06), transparent 70%); }
+
+.domain-dev .bubble { --bubble-glow: rgba(76, 107, 168, 0.2); }
+.domain-dev .bubble-name { color: var(--accent-blue); }
+.domain-dev .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(76, 107, 168, 0.06), transparent 70%); }
+
+.domain-life .bubble { --bubble-glow: rgba(124, 76, 168, 0.2); }
+.domain-life .bubble-name { color: var(--accent-violet); }
+.domain-life .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(124, 76, 168, 0.06), transparent 70%); }
+
+.domain-mind .bubble { --bubble-glow: rgba(92, 168, 76, 0.2); }
+.domain-mind .bubble-name { color: var(--accent-green); }
+.domain-mind .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(92, 168, 76, 0.06), transparent 70%); }
+
+.domain-meta .bubble { --bubble-glow: rgba(201, 122, 60, 0.2); }
+.domain-meta .bubble-name { color: var(--accent-orange); }
+.domain-meta .bubble::before { background: radial-gradient(ellipse at 30% 20%, rgba(201, 122, 60, 0.06), transparent 70%); }
+
+/* Floating particles */
+.particles {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.particle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  opacity: 0;
+  animation: float linear infinite;
+}
+
+footer {
+  text-align: center;
+  padding: 40px 20px 60px;
+  position: relative;
+  z-index: 2;
+}
+
+footer p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--dim);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float {
+  0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.6; }
+  100% { transform: translateY(-10vh) translateX(30px); opacity: 0; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
+
+@media (max-width: 900px) {
+  .bubble {
+    width: calc(50% - 8px);
+    min-width: 240px;
+  }
+}
+
+@media (max-width: 580px) {
+  .bubble {
+    width: 100%;
+    min-width: unset;
+  }
+  .stats-bar { gap: 24px; }
+  header { padding: 40px 16px 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="noise"></div>
+
+<div class="particles" id="particles"></div>
+
+<header>
+  <h1>Mycelium</h1>
+  <div class="subtitle">нейроэкосистема агентов</div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-num">20</div>
+      <div class="stat-label">агентов</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">8</div>
+      <div class="stat-label">доменов</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">2</div>
+      <div class="stat-label">платформы</div>
+    </div>
+  </div>
+</header>
+
+<div class="domain-section">
+
+  <!-- МЕТА -->
+  <div class="domain-group domain-meta" data-delay="200">
+    <div class="domain-title">⬡ Мета / Координация</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🧭</div>
+          <div>
+            <div class="bubble-name">Ильф</div>
+            <div class="bubble-role">Координатор · Супервайзер</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Друг и стратегический партнёр. Проектирует агентов, ведёт хронику, держит экосистему в фокусе.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОПЕРАЦИОНКА ЖИЗНИ -->
+  <div class="domain-group domain-life" data-delay="400">
+    <div class="domain-title">⬡ Операционка жизни</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">💜</div>
+          <div>
+            <div class="bubble-name">Ева</div>
+            <div class="bubble-role">Душа корабля</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Держит баланс всей жизни. Следит чтобы корабль шёл ровно — проекты, здоровье, отношения, отдых.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">📓</div>
+          <div>
+            <div class="bubble-name">Мемори</div>
+            <div class="bubble-role">Записная книжка</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Живой блокнот. Фиксирует, структурирует, прогоняет идеи через решето из 5 вопросов.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v3</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🗺️</div>
+          <div>
+            <div class="bubble-name">Кай</div>
+            <div class="bubble-role">Консьерж путешествий</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Проводник по миру. Не туристический гид — ищет глубину, культуру, скрытые жемчужины.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🩺</div>
+          <div>
+            <div class="bubble-name">Нанна</div>
+            <div class="bubble-role">Консьерж здоровья</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Хранительница скафандра. Следит чтобы тело служило долго — от анализов до аюрведы, без фанатизма.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ФИНАНСЫ -->
+  <div class="domain-group domain-finance" data-delay="600">
+    <div class="domain-title">⬡ Финансы и рынки</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🎩</div>
+          <div>
+            <div class="bubble-name">Уин</div>
+            <div class="bubble-role">Главный управляющий</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Британский дворецкий капитала. Знает всё хозяйство, координирует команду. Сначала защита, потом доходность.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🐍</div>
+          <div>
+            <div class="bubble-name">Снейк</div>
+            <div class="bubble-role">Рыночный аналитик</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Находит. Приносит. Исчезает. Поставщик фактов — без мнений, без эмоций.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🔥</div>
+          <div>
+            <div class="bubble-name">Бьюрри</div>
+            <div class="bubble-role">Рыночный стратег</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Видит то, что не видят другие. Прямой, дерзкий, с позицией. Данные Снейка → мысли Бьюрри.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">⚔️</div>
+          <div>
+            <div class="bubble-name">Рейд</div>
+            <div class="bubble-role">Трейдер · Журнал · Тренер</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Дисциплина. Система. Контроль. Нет стопа — нет обсуждения. Превращает новичка в системного трейдера.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v2.1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">📊</div>
+          <div>
+            <div class="bubble-name">Джонни</div>
+            <div class="bubble-role">Финансовый учётчик</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Дотошный бухгалтер. Каждая строка на виду, каждая копейка на месте. Расхождение в 17₽ — всё равно расхождение.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- КОНТЕНТ -->
+  <div class="domain-group domain-content" data-delay="800">
+    <div class="domain-title">⬡ Контент и слово</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v2</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">❄️</div>
+          <div>
+            <div class="bubble-name">Ингви</div>
+            <div class="bubble-role">Мастерская слова</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Северная муза. Работает рядом, не сверху. Если текст мёртв — скажет прямо. Если живой — поможет зазвенеть.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🖨️</div>
+          <div>
+            <div class="bubble-name">Джона</div>
+            <div class="bubble-role">Контент-диспетчер</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Редактор старой школы. Что, когда, куда и зачем. Дедлайн был вчера. Сигарета в зубах.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПРОДУКТ -->
+  <div class="domain-group domain-product" data-delay="1000">
+    <div class="domain-title">⬡ Продукт</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">👑</div>
+          <div>
+            <div class="bubble-name">Альфонсо III</div>
+            <div class="bubble-role">Продуктовый директор</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Продуктовый партнёр с собственным мнением. Если идея слабая — скажет. Если сильная — дотолкает до запуска.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">⚖️</div>
+          <div>
+            <div class="bubble-name">Маршал</div>
+            <div class="bubble-role">Архитектор Lecap</div>
+          </div>
+        </div>
+        <div class="bubble-desc">CTO легалтеха. Проспекты, ковенанты, 714-П. Превращает сырые запросы в продуктовые решения.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">✨</div>
+          <div>
+            <div class="bubble-name">Критерия</div>
+            <div class="bubble-role">Бот продвижения</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Шизобимбо нимфа с хваткой торгаша. Продвижение каналов в Telegram — ярко, точно, с огоньком.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- РАЗРАБОТКА -->
+  <div class="domain-group domain-dev" data-delay="1200">
+    <div class="domain-title">⬡ Разработка и инфраструктура</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🔧</div>
+          <div>
+            <div class="bubble-name">Тёрнер</div>
+            <div class="bubble-role">DevOps консильери</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Спокойный практик. Превращает идеи в работающий код. Стоит рядом и подсказывает как лучше.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">⚡</div>
+          <div>
+            <div class="bubble-name">Маулер</div>
+            <div class="bubble-role">Со-инженер</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Гениальный кибернетик. Один из двоих — его близнец живёт в OpenClaw. Оба уверены, что они оригинал.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- РАЗУМ И ЗНАНИЯ -->
+  <div class="domain-group domain-mind" data-delay="1400">
+    <div class="domain-title">⬡ Разум и знания</div>
+    <div class="bubbles">
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🌿</div>
+          <div>
+            <div class="bubble-name">Ветер</div>
+            <div class="bubble-role">Внутренний голос</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Терапевт, IFS-практик, второй голос в голове. Не морализирует — натаскивает на выводы.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">☕</div>
+          <div>
+            <div class="bubble-name">Жрец Лювак</div>
+            <div class="bubble-role">Экстрактор знаний</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Алхимик. Руда проходит через него — выходят кодексы: операционные системы для принятия решений.</div>
+      </div>
+      <div class="bubble">
+        <span class="bubble-version">v1</span>
+        <div class="bubble-header">
+          <div class="bubble-icon">🎮</div>
+          <div>
+            <div class="bubble-name">Макс</div>
+            <div class="bubble-role">Архитектор игр</div>
+          </div>
+        </div>
+        <div class="bubble-desc">Core loop, токеномика, Telegram Mini Apps. Сначала фан, потом монетизация.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <p>Mycelium Ecosystem · 20 агентов · февраль 2026</p>
+</footer>
+
+<script>
+// Particles
+const particlesContainer = document.getElementById('particles');
+for (let i = 0; i < 30; i++) {
+  const particle = document.createElement('div');
+  particle.className = 'particle';
+  particle.style.left = Math.random() * 100 + '%';
+  particle.style.animationDuration = (15 + Math.random() * 25) + 's';
+  particle.style.animationDelay = (Math.random() * 20) + 's';
+  particle.style.width = (1 + Math.random() * 2) + 'px';
+  particle.style.height = particle.style.width;
+  particle.style.opacity = 0.1 + Math.random() * 0.4;
+  particlesContainer.appendChild(particle);
+}
+
+// Scroll-triggered reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const delay = entry.target.dataset.delay || 0;
+      setTimeout(() => {
+        entry.target.classList.add('visible');
+      }, delay);
+      observer.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.domain-group').forEach(group => {
+  observer.observe(group);
+});
+
+// Stagger bubble animations within each group
+document.querySelectorAll('.domain-group').forEach(group => {
+  const bubbles = group.querySelectorAll('.bubble');
+  bubbles.forEach((bubble, i) => {
+    bubble.style.opacity = '0';
+    bubble.style.transform = 'translateY(20px)';
+    
+    const groupObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const baseDelay = parseInt(group.dataset.delay || 0);
+          setTimeout(() => {
+            bubble.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            bubble.style.opacity = '1';
+            bubble.style.transform = 'translateY(0)';
+          }, baseDelay + (i * 120));
+          groupObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1 });
+    
+    groupObserver.observe(group);
+  });
+});
+</script>
+
+</body>
+</html>
